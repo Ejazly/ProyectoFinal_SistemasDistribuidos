@@ -1,0 +1,105 @@
+// Contrato del servicio de datos: la base de datos central del sistema.
+// Es un servicio aparte de proto/pipeline.proto (ese contrato no se modifica).
+//
+// La base de datos (SQLite) vive en la máquina principal. Guarda:
+//   - los datos de nuScenes ya preparados (objetos y recortes), que los nodos
+//     de cualquier computadora descargan al arrancar;
+//   - los checkpoints de cada trabajo, para continuar en otra computadora;
+//   - los resultados (métricas y modelo) de cada trabajo, uno por job_id.
+syntax = "proto3";
+
+package datos;
+
+service Datos {
+  // Health check: ¿la base ya tiene datos cargados y de qué versión?
+  rpc Salud (Vacio) returns (EstadoDatos);
+  // Descarga un archivo de datos (objetos.csv, recortes.npy, VERSION.json) en trozos.
+  rpc DescargarArchivo (PedidoArchivo) returns (stream Trozo);
+  // Un nodo avisa en qué computadora corre (para agrupar nodos por equipo).
+  rpc RegistrarNodo (InfoNodo) returns (Confirmacion);
+  // Checkpoints: se guarda solo si la época es mayor que la que ya había.
+  rpc GuardarCheckpoint (Checkpoint) returns (Confirmacion);
+  rpc ObtenerCheckpoint (PedidoTrabajo) returns (Checkpoint);
+  // Resultados: se guarda el primero que llega por job_id; los demás se descartan.
+  rpc GuardarResultado (Resultado) returns (Confirmacion);
+  rpc ListarResultados (Vacio) returns (ListaResultados);
+  // Lo que se muestra de la base: tablas, conteos y nodos por computadora.
+  rpc Resumen (Vacio) returns (ResumenBD);
+}
+
+message Vacio {}
+
+message EstadoDatos {
+  bool listo = 1;
+  string data_version = 2;
+  int64 objetos = 3;
+  int64 recortes = 4;
+  map<string, string> sha256 = 5;
+}
+
+message PedidoArchivo { string nombre = 1; }
+
+message Trozo {
+  bytes datos = 1;
+  int64 total = 2;
+}
+
+message InfoNodo {
+  string nodo = 1;
+  string equipo = 2;
+  string plataforma = 3;
+}
+
+message PedidoTrabajo { string job_id = 1; }
+
+message Checkpoint {
+  string job_id = 1;
+  int32 epoca = 2;
+  bytes datos = 3;
+  string nodo = 4;
+  bool existe = 5;
+}
+
+message Resultado {
+  string job_id = 1;
+  string metrics_json = 2;
+  bytes modelo = 3;
+  string nombre_modelo = 4;
+  string nodo = 5;
+}
+
+message Confirmacion {
+  bool aceptado = 1;
+  string mensaje = 2;
+}
+
+message FilaResultado {
+  string job_id = 1;
+  string metrics_json = 2;
+  string nodo = 3;
+  int64 bytes_modelo = 4;
+  double guardado_en = 5;
+}
+
+message ListaResultados { repeated FilaResultado filas = 1; }
+
+message ConteoTabla {
+  string tabla = 1;
+  int64 filas = 2;
+}
+
+message NodoEquipo {
+  string nodo = 1;
+  string equipo = 2;
+  string plataforma = 3;
+}
+
+message ResumenBD {
+  string data_version = 1;
+  repeated ConteoTabla tablas = 2;
+  map<string, int64> objetos_por_split = 3;
+  map<string, int64> recortes_por_grupo = 4;
+  int64 bytes_total = 5;
+  repeated NodoEquipo nodos = 6;
+  string ruta = 7;
+}

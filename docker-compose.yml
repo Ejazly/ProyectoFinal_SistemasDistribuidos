@@ -1,0 +1,172 @@
+# Servidor distribuido de pipelines de entrenamiento (nuScenes).
+#
+#   docker compose build                          construir las imágenes (la 1.ª vez tarda: PyTorch)
+#   docker compose up -d --scale worker=4         coordinador + 4 nodos + dashboard
+#   docker compose up -d --scale worker=2         (o 1)
+#   docker compose run --rm herramientas python scripts/enviar_referencia.py --esperar
+#   docker compose down -v                        apagar y BORRAR el estado del coordinador
+#
+# Variables opcionales (archivo .env o entorno): NUSCENES_DIR, TIMEOUT_*_S, DESPACHO, SLOTS_CNN,
+# EQUIPO (nombre de la computadora en el dashboard).
+#
+# En OTRA computadora (solo nodos), apuntando a la máquina principal:
+#   COORDINATOR_ADDR=<IP>:50051 DATA_SERVICE_ADDR=<IP>:50052 EQUIPO="Laptop de Axel" \
+#     docker compose up -d --no-deps --scale worker=2 worker
+
+x-limites-nodo: &limites-nodo
+  resources:
+    limits:                        # que una CNN no tire al nodo (Bulkhead por contenedor)
+      cpus: "2.0"
+      memory: 3g
+
+x-entorno-nodo: &entorno-nodo
+  OMP_NUM_THREADS: "2"
+  TORCH_THREADS: "2"               # mismo número de hilos en base y distribuido (reproducibilidad)
+
+services:
+  coordinator:
+    build:
+      context: .
+      dockerfile: docker/coordinator.Dockerfile
+    image: pipelines-coordinador:1.0
+    environment:
+      HEARTBEAT_INTERVAL_S: "2"
+      MISSED_HEARTBEATS: "3"
+      MAX_ATTEMPTS: "3"
+      TIMEOUT_LINEAL_S: "${TIMEOUT_LINEAL_S:-120}"
+      TIMEOUT_MLP_S: "${TIMEOUT_MLP_S:-900}"
+      TIMEOUT_CNN_S: "${TIMEOUT_CNN_S:-1800}"
+      TIMEOUT_GRACIA_S: "30"
+      GRACIA_REINICIO_S: "15"
+      BREAKER_FALLAS: "3"
+      BREAKER_ESPERA_S: "60"
+      DESPACHO: "${DESPACHO:-lpt}"
+      DATA_VERSION: "v1.0-mini"
+      DB_PATH: /state/coordinador.db
+    volumes:
+      - coord_state:/state           # volumen con nombre: SQLite necesita bloqueos fiables
+    ports:
+      - "50051:50051"
+    restart: unless-stopped
+
+  datos:                             # base de datos central como servicio gRPC (punto extra)
+    build:
+      context: .
+      dockerfile: docker/datos.Dockerfile
+    image: pipelines-datos:1.0
+    environment:
+      BD_PATH: /bd/datos.db
+      DATA_DIR: /data
+    volumes:
+      - ./data:/data:ro              # de aquí se importan los datos la primera vez
+      - bd_datos:/bd                 # la base SQLite (datos, checkpoints, resultados)
+      - coord_state:/state           # solo para consultar la base del coordinador con servicio_datos/sql.py
+    ports:
+      - "50052:50052"
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1g
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: .
+      dockerfile: docker/node.Dockerfile
+    image: pipelines-nodo:1.0
+    depends_on:
+      - coordinator
+      - datos
+    environment:
+      <<: *entorno-nodo
+      # En otra computadora: COORDINATOR_ADDR=<IP de la máquina del coordinador>:50051
+      COORDINATOR_ADDR: "${COORDINATOR_ADDR:-coordinator:50051}"
+      DATA_SERVICE_ADDR: "${DATA_SERVICE_ADDR:-datos:50052}"
+      EQUIPO: "${EQUIPO:-Mac de Johann}"
+      FAKE_PIPELINES: "${FAKE_PIPELINES:-0}"   # 1 = pipeline falso (pruebas sin datos)
+      SLOTS_LINEAL: "4"
+      SLOTS_MLP: "2"
+      SLOTS_CNN: "${SLOTS_CNN:-1}"
+      MAX_CONCURRENT: "4"
+    volumes:
+      - ./data:/data                 # copia local de los datos (se descarga de la base si falta)
+      - ./results:/results           # un resultado por job_id
+      - ./checkpoints:/checkpoints   # compartidos: otro nodo continúa un trabajo reasignado
+    deploy: *limites-nodo
+    # Antes de pedir trabajo: obtener los datos de la base central y registrar el equipo.
+    command: ["sh", "-c", "python -m common.obtener_datos && exec python -m worker.main"]
+    restart: unless-stopped
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: docker/dashboard.Dockerfile
+    image: pipelines-dashboard:1.0
+    depends_on:
+      - coordinator
+    environment:
+      COORDINATOR_ADDR: "coordinator:50051"
+      DATA_SERVICE_ADDR: "datos:50052"
+      MAX_CLIENTES: "20"
+    ports:
+      - "8000:8000"
+    deploy:
+      resources:
+        limits:                      # aislado y pequeño: si se satura, no afecta al entrenamiento
+          cpus: "0.5"
+          memory: 256m
+    restart: unless-stopped
+
+  # ---------- herramientas (no arrancan con "up"; se usan con "docker compose run --rm ...") ----------
+  herramientas:
+    image: pipelines-nodo:1.0
+    profiles: ["tools"]
+    environment:
+      <<: *entorno-nodo
+      COORDINATOR_ADDR: "coordinator:50051"
+      DATA_SERVICE_ADDR: "datos:50052"
+    volumes:
+      - ./data:/data:ro
+      - ./results:/results:ro
+      - ./reportes:/app/reportes
+      - ./scripts:/app/scripts:ro
+      - ./experimentos:/app/experimentos:ro
+      - ./tests:/app/tests:ro
+      - ./coordinator:/app/coordinator:ro
+      - ./dashboard:/app/dashboard:ro
+    command: ["python", "scripts/enviar_referencia.py", "--estado"]
+
+  baseline:                          # T_base: mismo contenedor y límites que UN nodo, sin el sistema
+    image: pipelines-nodo:1.0
+    profiles: ["tools"]
+    environment: *entorno-nodo
+    volumes:
+      - ./data:/data:ro
+      - ./reportes:/app/reportes
+      - ./scripts:/app/scripts:ro
+      - ./experimentos:/app/experimentos:ro
+    deploy: *limites-nodo
+    command: ["python", "scripts/correr_baseline.py"]
+
+  limpiar:                           # borra results/ y checkpoints/ antes de cada medición
+    image: pipelines-nodo:1.0
+    profiles: ["tools"]
+    volumes:
+      - ./results:/results
+      - ./checkpoints:/checkpoints
+    command: ["sh", "-c", "rm -rf /results/* /results/.tmp /checkpoints/* && echo 'results/ y checkpoints/ limpios'"]
+
+  preparar:                          # una sola vez: nuScenes mini -> data/
+    build:
+      context: .
+      dockerfile: docker/preparar.Dockerfile
+    image: pipelines-preparar:1.0
+    profiles: ["datos"]
+    volumes:
+      - ${NUSCENES_DIR:-./nuscenes}:/nuscenes:ro
+      - ./data:/data
+
+volumes:
+  coord_state:
+  bd_datos:

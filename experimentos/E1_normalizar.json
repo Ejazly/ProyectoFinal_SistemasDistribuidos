@@ -1,0 +1,45 @@
+{
+  "nombre": "E1",
+  "prefijo": "E1",
+  "descripcion": "Efecto de normalizar las variables",
+  "data_version": "v1.0-mini",
+  "seed": 42,
+  "envios": [
+    {
+      "model_type": "lineal",
+      "config": {
+        "alpha": 1,
+        "objetivo": "puntos_lidar"
+      },
+      "grid": {
+        "regularizacion": [
+          "ninguna",
+          "ridge"
+        ],
+        "normalizar": [
+          true,
+          false
+        ]
+      }
+    },
+    {
+      "model_type": "mlp",
+      "config": {
+        "capas": [
+          64,
+          32
+        ],
+        "lr": 0.01,
+        "epochs": 20,
+        "batch_size": 64,
+        "objetivo": "puntos_lidar"
+      },
+      "grid": {
+        "normalizar": [
+          true,
+          false
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+# Dashboard: solo gRPC (el servidor HTTP es de la biblioteca estándar). Versiones fijas.
+grpcio==1.66.1
+grpcio-tools==1.66.1
+protobuf==5.27.2

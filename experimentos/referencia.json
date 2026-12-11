@@ -1,0 +1,81 @@
+{
+  "nombre": "referencia",
+  "prefijo": "R",
+  "descripcion": "Conjunto de referencia: 34 trabajos (8 lineal, 18 MLP, 8 CNN)",
+  "data_version": "v1.0-mini",
+  "seed": 42,
+  "envios": [
+    {
+      "model_type": "lineal",
+      "config": {
+        "normalizar": true,
+        "objetivo": "puntos_lidar"
+      },
+      "grid": {
+        "regularizacion": [
+          "ridge",
+          "lasso"
+        ],
+        "alpha": [
+          0.01,
+          0.1,
+          1,
+          10
+        ]
+      }
+    },
+    {
+      "model_type": "mlp",
+      "config": {
+        "batch_size": 64,
+        "normalizar": true,
+        "objetivo": "puntos_lidar"
+      },
+      "grid": {
+        "capas": [
+          [
+            32
+          ],
+          [
+            64,
+            32
+          ],
+          [
+            128,
+            64
+          ]
+        ],
+        "lr": [
+          0.001,
+          0.01,
+          0.1
+        ],
+        "epochs": [
+          20,
+          50
+        ]
+      }
+    },
+    {
+      "model_type": "cnn",
+      "config": {
+        "epochs": 10,
+        "batch_size": 64
+      },
+      "grid": {
+        "filtros": [
+          16,
+          32
+        ],
+        "lr": [
+          0.001,
+          0.01
+        ],
+        "img": [
+          32,
+          64
+        ]
+      }
+    }
+  ]
+}

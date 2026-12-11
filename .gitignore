@@ -1,0 +1,9 @@
+data/
+results/
+checkpoints/
+gen/
+.env
+__pycache__/
+*.pyc
+# CSV sueltos en la raiz (copias; los buenos estan en reportes/)
+/*.csv

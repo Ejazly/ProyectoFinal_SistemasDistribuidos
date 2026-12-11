@@ -1,0 +1,37 @@
+{
+  "nombre": "E2",
+  "prefijo": "E2",
+  "descripcion": "Objetivo log(1 + puntos de lidar)",
+  "data_version": "v1.0-mini",
+  "seed": 42,
+  "envios": [
+    {
+      "model_type": "lineal",
+      "config": {
+        "regularizacion": "ridge",
+        "normalizar": true,
+        "objetivo": "log_puntos_lidar"
+      },
+      "grid": {
+        "alpha": [
+          0.1,
+          1
+        ]
+      }
+    },
+    {
+      "model_type": "mlp",
+      "config": {
+        "capas": [
+          64,
+          32
+        ],
+        "lr": 0.01,
+        "epochs": 20,
+        "batch_size": 64,
+        "normalizar": true,
+        "objetivo": "log_puntos_lidar"
+      }
+    }
+  ]
+}

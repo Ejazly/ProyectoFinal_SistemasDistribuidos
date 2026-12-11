@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carriles · entrenamiento distribuido en nuScenes</title>
+<style>
+  :root {
+    --papel: #EEF0EC;
+    --papel-2: #E3E7E2;
+    --tinta: #1D2B30;
+    --tinta-2: #5D6B70;
+    --asfalto: #2E3A3F;
+    --asfalto-2: #3A474D;
+    --raya: rgba(255, 255, 255, .32);
+    --lineal: #5CC2B5;
+    --mlp: #F2C14E;
+    --cnn: #8FB4FF;
+    --corte: #E8553E;
+    --bien: #2E7D57;
+    --letra: "Avenir Next", "Avenir", "Segoe UI", "Helvetica Neue", system-ui, sans-serif;
+    --cifra: "Avenir Next Condensed", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--papel); color: var(--tinta); }
+  body { margin: 0; font: 15px/1.5 var(--letra); font-variant-numeric: tabular-nums; }
+  :focus-visible { outline: 3px solid var(--mlp); outline-offset: 2px; }
+
+  .pagina { max-width: 1500px; margin: 0 auto; padding: 22px 28px 48px; }
+
+  /* ---------- encabezado ---------- */
+  .cabeza { display: grid; grid-template-columns: 1fr auto; gap: 8px 32px; align-items: end; }
+  h1 { font-size: 26px; line-height: 1.15; font-weight: 700; margin: 0; letter-spacing: -0.01em; }
+  .sub { color: var(--tinta-2); margin: 4px 0 0; }
+  .reloj { text-align: right; }
+  .reloj .grande { font: 700 44px/1 var(--cifra); letter-spacing: -0.02em; }
+  .reloj .chico { color: var(--tinta-2); font-size: 13px; }
+  .enlaces { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: 14px; }
+  .punto { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; background: var(--gris, #9aa5a8); }
+  .punto.si { background: var(--bien); } .punto.no { background: var(--corte); }
+
+  h2 { font-size: 17px; font-weight: 700; margin: 0 0 10px; }
+  .nota { color: var(--tinta-2); font-size: 13px; font-weight: 400; margin-left: 8px; }
+
+  /* ---------- cola: un cajón por trabajo ---------- */
+  .cola { margin-top: 26px; display: grid; grid-template-columns: auto 1fr; gap: 12px 24px; align-items: center; }
+  .cajones { display: flex; flex-wrap: wrap; gap: 4px; max-width: 760px; }
+  .cajon { width: 20px; height: 20px; border-radius: 3px; border: 2px solid var(--tinta-2); background: transparent; }
+  .cajon.corriendo { border-color: var(--asfalto); background: repeating-linear-gradient(135deg, var(--c) 0 4px, var(--asfalto) 4px 7px); }
+  .cajon.terminado { border-color: transparent; background: var(--c); }
+  .cajon.fallido { border-color: var(--corte); background: var(--corte); }
+  .cajon.reasignado { box-shadow: 0 0 0 2px var(--papel), 0 0 0 4px var(--corte); }
+  .cuentas { font-size: 15px; }
+  .cuentas b { font: 700 22px/1 var(--cifra); margin-right: 4px; }
+  .cuentas span { margin-right: 18px; white-space: nowrap; }
+
+  /* ---------- carriles ---------- */
+  .carriles { margin-top: 30px; background: var(--papel-2); border-radius: 10px; padding: 18px 20px 14px; }
+  .leyenda { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; color: var(--tinta-2); margin-bottom: 12px; }
+  .leyenda i { display: inline-block; width: 22px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+  .equipo { margin-top: 14px; }
+  .equipo:first-of-type { margin-top: 0; }
+  .equipo-nombre { font-weight: 700; font-size: 15px; margin: 0 0 6px; }
+  .equipo-nombre small { font-weight: 400; color: var(--tinta-2); margin-left: 6px; font-size: 13px; }
+  .fila { display: grid; grid-template-columns: 150px 1fr; gap: 12px; align-items: center; margin: 5px 0; }
+  .rotulo { font-size: 13px; line-height: 1.25; }
+  .rotulo code { font: 600 13px var(--letra); }
+  .rotulo .estado { display: block; color: var(--tinta-2); }
+  .rotulo .estado.caido { color: var(--corte); font-weight: 600; }
+  .carril { position: relative; min-height: 34px; border-radius: 5px; overflow: hidden; background: var(--asfalto); }
+  .carril.caido { background: var(--asfalto-2); }
+  .raya { position: absolute; left: 0; right: 0; height: 2px;
+          background: repeating-linear-gradient(90deg, var(--raya) 0 20px, transparent 20px 34px); }
+  .corte-nodo { position: absolute; top: 0; bottom: 0; right: 0; background: repeating-linear-gradient(135deg, rgba(232,85,62,.55) 0 6px, rgba(232,85,62,.15) 6px 12px); }
+  .bloque { position: absolute; border-radius: 3px; min-width: 3px; overflow: hidden;
+            color: #17252a; font: 600 11.5px var(--letra); padding: 0 6px; white-space: nowrap; }
+  .bloque.cortado, .bloque.fallido { box-shadow: inset -7px 0 0 var(--corte); }
+  .bloque.fallido { background: var(--corte) !important; color: #fff; }
+  .bloque.abierto { box-shadow: inset -3px 0 0 #fff; }
+  .ahora { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--mlp); }
+  .eje { display: grid; grid-template-columns: 150px 1fr; gap: 12px; margin-top: 4px; }
+  .marcas { position: relative; height: 18px; font-size: 12px; color: var(--tinta-2); }
+  .marcas span { position: absolute; transform: translateX(-50%); }
+  .vacio { color: var(--tinta-2); padding: 10px 0; }
+
+  /* ---------- parte de abajo ---------- */
+  .abajo { margin-top: 30px; display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 34px; }
+  @media (max-width: 1050px) { .abajo { grid-template-columns: 1fr; } .cola { grid-template-columns: 1fr; } }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font-weight: 600; color: var(--tinta-2); font-size: 13px; padding: 4px 8px 6px 0; border-bottom: 2px solid var(--tinta); }
+  td { padding: 6px 8px 6px 0; border-bottom: 1px solid #cfd5d1; vertical-align: middle; white-space: nowrap; }
+  td.id { font-weight: 600; }
+  .modelo { display: inline-block; padding: 0 7px; border-radius: 3px; font-size: 12px; font-weight: 700; color: #17252a; }
+  .avance { display: inline-block; width: 120px; height: 8px; border-radius: 4px; background: #cfd5d1; vertical-align: middle; overflow: hidden; }
+  .avance i { display: block; height: 100%; background: var(--asfalto); }
+  svg.spark { vertical-align: middle; }
+  .seccion + .seccion { margin-top: 28px; }
+
+  .bd { display: grid; grid-template-columns: 1fr auto; gap: 2px 16px; font-size: 14px; }
+  .bd .n { text-align: right; font: 700 17px var(--cifra); }
+  .bd .sep { grid-column: 1 / -1; height: 10px; }
+  .bd .det { grid-column: 1 / -1; color: var(--tinta-2); font-size: 13px; }
+  .mejor { font-size: 14px; padding: 6px 0; border-bottom: 1px solid #cfd5d1; }
+  .mejor small { display: block; color: var(--tinta-2); }
+
+  .log { max-height: 340px; overflow-y: auto; font-size: 13.5px; }
+  .log p { margin: 0; padding: 5px 0 5px 12px; border-left: 3px solid #cfd5d1; }
+  .log p + p { margin-top: 2px; }
+  .log p.error { border-color: var(--corte); }
+  .log p.warn { border-color: var(--mlp); }
+  .log p.ok { border-color: var(--bien); }
+  .log time { color: var(--tinta-2); margin-right: 8px; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .avance i, .bloque { transition: width .6s ease; }
+  }
+</style>
+</head>
+<body>
+<div class="pagina">
+  <header class="cabeza">
+    <div>
+      <h1>Carriles</h1>
+      <p class="sub">Qué está entrenando cada nodo, en cada computadora, mientras corre el conjunto de nuScenes.</p>
+    </div>
+    <div class="reloj">
+      <div class="grande" id="reloj">0:00</div>
+      <div class="chico" id="reloj-nota">esperando el primer trabajo</div>
+    </div>
+    <div class="enlaces">
+      <span><i class="punto" id="p-coord"></i><span id="t-coord">Coordinador: conectando</span></span>
+      <span><i class="punto" id="p-bd"></i><span id="t-bd">Base de datos central: sin datos</span></span>
+      <span id="t-nodos"></span>
+    </div>
+  </header>
+
+  <section class="cola" aria-label="Cola de trabajos">
+    <div class="cajones" id="cajones"></div>
+    <div class="cuentas" id="cuentas"></div>
+  </section>
+
+  <section class="carriles" aria-label="Línea de tiempo por nodo">
+    <h2>Línea de tiempo por nodo<span class="nota">cada bloque es un trabajo corriendo en ese nodo</span></h2>
+    <div class="leyenda">
+      <span><i style="background:var(--lineal)"></i>regresión lineal</span>
+      <span><i style="background:var(--mlp)"></i>MLP</span>
+      <span><i style="background:var(--cnn)"></i>CNN</span>
+      <span><i style="background:var(--cnn);box-shadow:inset -7px 0 0 var(--corte)"></i>se cortó y volvió a la cola</span>
+      <span><i style="background:repeating-linear-gradient(135deg, rgba(232,85,62,.55) 0 4px, rgba(232,85,62,.15) 4px 8px)"></i>nodo caído</span>
+      <span>Si un nodo corre varios trabajos a la vez, su carril se divide en pistas.</span>
+    </div>
+    <div id="equipos"><p class="vacio">Todavía no se registra ningún nodo. Levanta los workers y aparecerán aquí.</p></div>
+    <div class="eje"><span></span><div class="marcas" id="marcas"></div></div>
+  </section>
+
+  <div class="abajo">
+    <div>
+      <section class="seccion">
+        <h2>Entrenando ahora</h2>
+        <table>
+          <thead><tr><th>Trabajo</th><th>Modelo</th><th>Nodo</th><th>Intento</th><th>Épocas</th><th>Pérdida</th></tr></thead>
+          <tbody id="curso"></tbody>
+        </table>
+      </section>
+      <section class="seccion">
+        <h2>Terminados<span class="nota">métricas en prueba</span></h2>
+        <table>
+          <thead><tr><th>Trabajo</th><th>Modelo</th><th>Nodo</th><th>Intentos</th><th>Resultado</th></tr></thead>
+          <tbody id="hechos"></tbody>
+        </table>
+      </section>
+    </div>
+    <div>
+      <section class="seccion">
+        <h2>Base de datos central</h2>
+        <div class="bd" id="bd"><span class="det">Sin conexión con el servicio de datos.</span></div>
+      </section>
+      <section class="seccion">
+        <h2>Mejor de cada grid</h2>
+        <div id="grids"><p class="vacio">Aparece cuando termina un grid search.</p></div>
+      </section>
+      <section class="seccion">
+        <h2>Qué ha pasado</h2>
+        <div class="log" id="log" aria-live="polite"></div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const COLOR = { lineal: "var(--lineal)", mlp: "var(--mlp)", cnn: "var(--cnn)" };
+const NOMBRE = { lineal: "lineal", mlp: "MLP", cnn: "CNN" };
+const fmt = (x, d = 3) => (x === null || x === undefined || Number.isNaN(x)) ? "—" : Number(x).toFixed(d);
+const corto = (id) => esc(String(id || "").slice(0, 6));
+const reloj = (s) => { s = Math.max(0, Math.round(s)); const m = Math.floor(s / 60); return `${m}:${String(s % 60).padStart(2, "0")}`; };
+
+function sparkline(v) {
+  if (!v || v.length < 2) return "";
+  const w = 90, h = 20, mn = Math.min(...v), mx = Math.max(...v), r = (mx - mn) || 1;
+  const pts = v.map((x, i) => `${(i / (v.length - 1)) * w},${h - ((x - mn) / r) * (h - 3) - 1.5}`).join(" ");
+  return `<svg class="spark" width="${w}" height="${h}" aria-hidden="true"><polyline fill="none" stroke="var(--tinta)" stroke-width="1.6" points="${pts}"/></svg>`;
+}
+
+function resultado(t) {
+  const m = t.metricas;
+  if (!m) return "—";
+  return t.modelo === "cnn" ? `exactitud ${fmt(m.accuracy)}` : `RMSE ${fmt(m.rmse, 2)}, R² ${fmt(m.r2)}`;
+}
+
+function renderCabeza(d) {
+  $("p-coord").className = "punto " + (d.conectado ? "si" : "no");
+  $("t-coord").textContent = d.conectado ? "Coordinador conectado" : "El coordinador no responde";
+  const bd = d.bd || {};
+  $("p-bd").className = "punto " + (bd.conectada ? "si" : (bd.tablas ? "no" : ""));
+  $("t-bd").textContent = bd.conectada ? `Base de datos central conectada (${bd.data_version || "sin datos"})`
+    : (bd.tablas ? "La base de datos central no responde" : "Sin base de datos central");
+  const vivos = d.nodos.filter((n) => n.vivo).length;
+  const equipos = new Set(d.nodos.map((n) => n.equipo)).size;
+  $("t-nodos").textContent = d.nodos.length ? `${vivos} de ${d.nodos.length} nodos vivos en ${equipos} computadora${equipos === 1 ? "" : "s"}` : "";
+  $("reloj").textContent = reloj(d.transcurrido_s);
+  $("reloj-nota").textContent = d.t0 ? `${d.corriendo_aun ? "corriendo" : "terminó"}, con ${fmt(d.simultaneos, 1)} trabajos a la vez en promedio`
+    : "esperando el primer trabajo";
+}
+
+function renderCola(d) {
+  const orden = { terminado: 0, corriendo: 1, pendiente: 2, fallido: 3 };
+  const ts = [...d.trabajos].sort((a, b) => (orden[a.estado] - orden[b.estado]) || a.job_id.localeCompare(b.job_id));
+  $("cajones").innerHTML = ts.map((t) => `<span class="cajon ${t.estado} ${t.reasignado ? "reasignado" : ""}"
+      style="--c:${COLOR[t.modelo] || "var(--tinta-2)"}" title="${esc(t.job_id)}: ${t.estado}${t.reasignado ? `, reasignado ${t.reasignado} vez/veces` : ""}"></span>`).join("")
+    || '<span class="vacio">La cola está vacía. Envía trabajos con enviar_referencia.py.</span>';
+  const c = d.conteo;
+  $("cuentas").innerHTML = `<span><b>${c.terminado}</b>terminados</span><span><b>${c.corriendo}</b>corriendo</span>
+    <span><b>${c.pendiente}</b>en espera</span><span><b>${c.fallido}</b>fallidos</span><span><b>${c.reasignados}</b>reasignados</span>`;
+}
+
+function renderCarriles(d) {
+  if (!d.nodos.length) return;
+  const t0 = d.t0 ?? d.ahora;
+  const fin = d.corriendo_aun || !d.segmentos.length ? d.ahora : Math.max(...d.segmentos.map((s) => s.fin || d.ahora));
+  const span = Math.max(fin - t0, 60000);
+  const x = (t) => Math.min(100, Math.max(0, ((t - t0) / span) * 100));
+  const grupos = {};
+  for (const n of d.nodos) (grupos[n.equipo] ||= []).push(n);
+  $("equipos").innerHTML = Object.entries(grupos).sort().map(([eq, nodos]) => {
+    const plat = [...new Set(nodos.map((n) => n.plataforma).filter(Boolean))].join(", ");
+    const filas = nodos.map((n) => {
+      const segs = d.segmentos.filter((s) => s.nodo === n.node_id).sort((a, b) => a.inicio - b.inicio);
+      // Cada trabajo simultáneo va en su propia pista (el bulkhead permite hasta 4 a la vez).
+      const finPista = [];
+      for (const s of segs) {
+        const fin = s.fin || d.ahora;
+        let p = finPista.findIndex((f) => f <= s.inicio);
+        if (p < 0) { p = finPista.length; finPista.push(0); }
+        finPista[p] = fin; s.pista = p;
+      }
+      const pistas = Math.max(1, finPista.length);
+      const altoPista = pistas === 1 ? 22 : 15, hueco = 3, margen = 6;
+      const altoCarril = margen * 2 + pistas * altoPista + (pistas - 1) * hueco;
+      const rayas = Array.from({ length: pistas - 1 }, (_, i) =>
+        `<div class="raya" style="top:${margen + (i + 1) * (altoPista + hueco) - hueco / 2 - 1}px"></div>`).join("")
+        || `<div class="raya" style="top:${altoCarril / 2 - 1}px"></div>`;
+      const bloques = segs.map((s) => {
+        const izq = x(s.inicio), ancho = Math.max(0.3, x(s.fin || d.ahora) - izq);
+        const t = d.trabajos.find((j) => j.job_id === s.job_id) || {};
+        const texto = s.fin ? "" : (t.total ? `${t.epoca}/${t.total}` : "");
+        const dur = ((s.fin || d.ahora) - s.inicio) / 1000;
+        const etiqueta = `${s.job_id}, intento ${s.intento}, ${dur.toFixed(0)} s` + (s.final === "cortado" ? ", se cortó" : s.final === "fallido" ? ", falló" : s.fin ? "" : ", corriendo");
+        const top = margen + s.pista * (altoPista + hueco);
+        return `<div class="bloque ${s.final || "abierto"}" title="${esc(etiqueta)}" style="left:${izq}%;width:${ancho}%;top:${top}px;height:${altoPista}px;line-height:${altoPista}px;background:${COLOR[s.modelo] || "#ccc"}">${(NOMBRE[s.modelo] || "") + (texto ? " " + texto : "")}</div>`;
+      }).join("");
+      const corte = !n.vivo && n.caido_en ? `<div class="corte-nodo" style="left:${x(n.caido_en)}%"></div>` : "";
+      const ahora = d.corriendo_aun ? `<div class="ahora" style="left:calc(${x(d.ahora)}% - 2px)"></div>` : "";
+      const estado = !n.vivo ? '<span class="estado caido">caído</span>'
+        : n.breaker && n.breaker !== "cerrado" ? `<span class="estado caido">breaker ${esc(n.breaker.replace("_", " "))}</span>`
+        : `<span class="estado">${n.corriendo.length} corriendo${n.listo ? "" : ", no listo"}</span>`;
+      return `<div class="fila"><div class="rotulo"><code>${corto(n.node_id)}</code>${estado}</div>
+        <div class="carril ${n.vivo ? "" : "caido"}" style="height:${altoCarril}px">${rayas}${bloques}${corte}${ahora}</div></div>`;
+    }).join("");
+    return `<div class="equipo"><p class="equipo-nombre">${esc(eq)}<small>${nodos.length} nodo${nodos.length === 1 ? "" : "s"}${plat ? ", " + esc(plat) : ""}</small></p>${filas}</div>`;
+  }).join("");
+  const paso = [30, 60, 120, 300, 600, 900, 1800].find((p) => span / 1000 / p <= 8) || 3600;
+  let marcas = "";
+  for (let s = 0; s * 1000 <= span; s += paso) marcas += `<span style="left:${(s * 1000 / span) * 100}%">${reloj(s)}</span>`;
+  $("marcas").innerHTML = marcas;
+}
+
+function renderTablas(d) {
+  const curso = d.trabajos.filter((t) => t.estado === "corriendo");
+  $("curso").innerHTML = curso.length ? curso.map((t) => {
+    const pct = t.total ? Math.round((t.epoca / t.total) * 100) : 0;
+    return `<tr><td class="id">${esc(t.job_id)}</td><td><span class="modelo" style="background:${COLOR[t.modelo]}">${NOMBRE[t.modelo] || esc(t.modelo)}</span></td>
+      <td>${corto(t.nodo)}</td><td>${t.intentos}${t.reasignado ? " (reasignado)" : ""}</td>
+      <td><span class="avance"><i style="width:${pct}%"></i></span> ${t.total ? `${t.epoca}/${t.total}` : ""}</td>
+      <td>${sparkline(t.losses)} ${fmt(t.loss, 4)}</td></tr>`;
+  }).join("") : '<tr><td colspan="6" class="vacio">Ningún nodo está entrenando en este momento.</td></tr>';
+  const hechos = d.trabajos.filter((t) => t.estado === "terminado" || t.estado === "fallido").slice(0, 40);
+  $("hechos").innerHTML = hechos.length ? hechos.map((t) => `<tr><td class="id">${esc(t.job_id)}</td>
+      <td><span class="modelo" style="background:${COLOR[t.modelo]}">${NOMBRE[t.modelo] || esc(t.modelo)}</span></td>
+      <td>${corto(t.nodo)}</td><td>${t.intentos}</td><td>${t.estado === "fallido" ? "falló" : esc(resultado(t))}</td></tr>`).join("")
+    : '<tr><td colspan="5" class="vacio">Aún no termina ningún trabajo.</td></tr>';
+}
+
+function renderBD(d) {
+  const bd = d.bd || {};
+  if (!bd.tablas) { $("bd").innerHTML = '<span class="det">Sin conexión con el servicio de datos.</span>'; return; }
+  const t = bd.tablas, s = bd.objetos_por_split || {}, g = bd.recortes_por_grupo || {};
+  const fila = (nombre, n) => `<span>${nombre}</span><span class="n">${Number(n || 0).toLocaleString("es-MX")}</span>`;
+  $("bd").innerHTML = [
+    fila("Objetos de nuScenes", t.objetos), `<span class="det">entrenamiento ${s.train || 0}, validación ${s.val || 0}, prueba ${s.test || 0}</span>`,
+    fila("Recortes de imagen", t.recortes), `<span class="det">vehículo ${g.vehiculo || 0}, peatón ${g.peaton || 0}, otros ${g.otros || 0}</span>`,
+    '<span class="sep"></span>',
+    fila("Checkpoints guardados", t.checkpoints), fila("Resultados guardados", t.resultados),
+    fila("Nodos registrados", t.nodos),
+    `<span class="det">${(bd.bytes_total / 1e6).toFixed(0)} MB en ${esc(bd.ruta || "")}${bd.conectada ? "" : " (sin conexión)"}</span>`,
+  ].join("");
+}
+
+function renderGrids(d) {
+  $("grids").innerHTML = d.grids.length ? d.grids.map((g) => {
+    const m = g.mejor || {};
+    const crit = { rmse_val: "menor RMSE en validación", accuracy_val: "mayor exactitud en validación" }[g.criterio] || g.criterio;
+    return `<div class="mejor"><b>${NOMBRE[g.modelo] || esc(g.modelo)}</b>: ${esc(m.job_id || "—")}<small>${crit}: ${fmt(m.valor, 4)}</small></div>`;
+  }).join("") : '<p class="vacio">Aparece cuando termina un grid search.</p>';
+}
+
+function render(d) { renderCabeza(d); renderCola(d); renderCarriles(d); renderTablas(d); renderBD(d); renderGrids(d); }
+
+function agregarLog(entradas) {
+  const caja = $("log");
+  for (const e of entradas) {
+    const p = document.createElement("p");
+    p.className = e.nivel;
+    p.innerHTML = `<time>${esc(e.hora)}</time>${esc(e.texto)}`;
+    caja.prepend(p);
+  }
+  while (caja.children.length > 200) caja.lastChild.remove();
+}
+
+const fuente = new EventSource("/api/eventos");
+fuente.addEventListener("estado", (e) => render(JSON.parse(e.data)));
+fuente.addEventListener("log", (e) => agregarLog(JSON.parse(e.data)));
+fuente.onerror = () => { $("p-coord").className = "punto no"; $("t-coord").textContent = "Reconectando con el dashboard"; };
+</script>
+</body>
+</html>

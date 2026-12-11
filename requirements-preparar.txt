@@ -1,0 +1,6 @@
+# Preparación de datos (solo se usa una vez). Versiones fijas.
+nuscenes-devkit==1.1.11
+numpy==1.26.4
+pandas==2.2.2
+Pillow==10.4.0
+opencv-python==4.10.0.84

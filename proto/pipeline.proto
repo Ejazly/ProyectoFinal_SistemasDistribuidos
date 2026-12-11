@@ -1,0 +1,116 @@
+// Contrato gRPC del sistema distribuido de pipelines de entrenamiento.
+// PROPUESTA: revisarla con todo el equipo en el "Paso 0" antes de programar.
+// Persona 1 implementa el servicio Coordinator; Persona 2 (nodos) usa la parte de nodos.
+
+syntax = "proto3";
+
+package pipelines;
+
+service Coordinator {
+  // ---- Usuario / dashboard (lado de Persona 1) ----
+  rpc SubmitJob (SubmitRequest) returns (SubmitReply);
+  rpc GetStatus (StatusRequest) returns (StatusReply);
+  rpc StreamEvents (EventsRequest) returns (stream Event);
+
+  // ---- Nodos (lado de Persona 2) ----
+  rpc RegisterNode (NodeInfo) returns (RegisterReply);
+  rpc Heartbeat (HeartbeatRequest) returns (HeartbeatReply);
+  // Consumidores competidores: el nodo PIDE trabajo cuando tiene espacio libre.
+  rpc RequestJob (JobRequest) returns (JobAssignment);
+  rpc ReportProgress (ProgressReport) returns (Ack);
+  rpc ReportResult (JobResult) returns (Ack);
+}
+
+// Tipos de modelo válidos: "lineal", "mlp", "cnn". Otro valor -> INVALID_ARGUMENT.
+
+// ---------- Usuario ----------
+message SubmitRequest {
+  string model_type   = 1;
+  string config_json  = 2;  // configuración fija (JSON)
+  string grid_json    = 3;  // opcional: {"alpha":[0.01,0.1], ...} para grid search
+  int32  seed         = 4;
+  string data_version = 5;  // p. ej. "v1.0-mini"
+}
+message SubmitReply { repeated string job_ids = 1; }
+
+message StatusRequest { repeated string job_ids = 1; }  // vacío = todos
+message JobStatus {
+  string job_id       = 1;
+  string model_type   = 2;
+  string state        = 3;  // pendiente | corriendo | terminado | fallido
+  string node_id      = 4;
+  int32  attempts     = 5;
+  int32  reassigned   = 6;
+  string metrics_json = 7;
+  string model_path   = 8;
+}
+message StatusReply { repeated JobStatus jobs = 1; }
+
+message EventsRequest {}
+message Event {
+  string type         = 1;  // nodo_vivo, nodo_caido, asignado, progreso, terminado, reasignado...
+  string job_id       = 2;
+  string node_id      = 3;
+  string payload_json = 4;
+  int64  ts_ms        = 5;
+}
+
+// ---------- Nodos ----------
+message NodeInfo {
+  string node_id            = 1;
+  int32  cpus               = 2;
+  int64  memory_mb          = 3;
+  map<string, int32> slots  = 4;  // bulkhead: {"lineal":4,"mlp":2,"cnn":1}
+}
+message RegisterReply {
+  bool  accepted             = 1;
+  int32 heartbeat_interval_s = 2;
+}
+
+message HeartbeatRequest {
+  string node_id               = 1;
+  repeated string running_jobs = 2;
+  bool   ready                 = 3;
+}
+message HeartbeatReply {
+  bool known = 1;  // false: el coordinador no conoce al nodo (p. ej. se reinició) -> volver a registrarse
+}
+
+message JobRequest {
+  string node_id                = 1;
+  map<string, int32> free_slots = 2;  // cuántos trabajos más de cada tipo puede aceptar
+}
+message JobAssignment {
+  bool   has_job      = 1;
+  string job_id       = 2;
+  string model_type   = 3;
+  string config_json  = 4;
+  int32  seed         = 5;
+  string data_version = 6;
+  int32  timeout_s    = 7;  // plazo máximo del trabajo según el modelo
+  int32  attempt      = 8;
+}
+
+message ProgressReport {
+  string node_id      = 1;
+  string job_id       = 2;
+  int32  epoch        = 3;
+  int32  total_epochs = 4;
+  double loss         = 5;
+}
+
+message JobResult {
+  string node_id       = 1;
+  string job_id        = 2;
+  bool   success       = 3;
+  string metrics_json  = 4;
+  string model_path    = 5;  // carpeta del resultado: /results/<job_id>
+  double train_seconds = 6;
+  string error         = 7;
+  bool   retryable     = 8;  // false = error de configuración, no tiene caso reintentar
+}
+
+message Ack {
+  bool   accepted = 1;  // false = resultado duplicado o de un trabajo ya reasignado: se descarta
+  string message  = 2;
+}

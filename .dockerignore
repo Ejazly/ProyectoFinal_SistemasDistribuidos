@@ -1,0 +1,11 @@
+data/
+results/
+checkpoints/
+reportes/
+nuscenes/
+tests/
+docs/
+**/__pycache__/
+*.pyc
+.git/
+.env

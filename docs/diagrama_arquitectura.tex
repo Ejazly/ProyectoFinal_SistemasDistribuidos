@@ -1,0 +1,68 @@
+\documentclass[tikz,border=10pt]{standalone}
+\usetikzlibrary{arrows.meta, backgrounds}
+
+\definecolor{navy}{HTML}{24415E}
+\definecolor{bluewash}{HTML}{EDF4FA}
+\definecolor{greenwash}{HTML}{EEF6F1}
+\definecolor{sandwash}{HTML}{F8F4EA}
+\definecolor{linegray}{HTML}{718096}
+
+\begin{document}
+\begin{tikzpicture}[
+  show background rectangle,
+  background rectangle/.style={fill=white, draw=none},
+  font=\sffamily,
+  flow/.style={-{Latex[length=2.4mm]}, draw=linegray, line width=0.9pt},
+  exchange/.style={{Latex[length=2.4mm]}-{Latex[length=2.4mm]},
+    draw=linegray, line width=0.9pt},
+  component/.style={rounded corners=4pt, draw=navy, line width=1pt,
+    fill=bluewash, align=center, minimum width=4.4cm, minimum height=1.35cm,
+    inner sep=9pt},
+  storage/.style={rounded corners=4pt, draw=linegray, line width=0.9pt,
+    fill=greenwash, align=center, minimum width=3.8cm, minimum height=1.15cm,
+    inner sep=8pt},
+  source/.style={rounded corners=4pt, draw=linegray, line width=0.9pt,
+    fill=sandwash, align=center, minimum width=3.2cm, minimum height=1.1cm,
+    inner sep=8pt}
+]
+
+\node[font=\sffamily\bfseries\Large, text=navy] at (7.2,4.7)
+  {Arquitectura del sistema};
+
+\node[component] (client) at (0,3.1)
+  {\textbf{\large Cliente}\\[3pt]\small Scripts / CLI\\SubmitJob y GetStatus};
+\node[component] (coordinator) at (7.2,3.1)
+  {\textbf{\large Coordinador}\\[3pt]\small gRPC :50051\\cola y asignacion de trabajos};
+\node[component] (workers) at (14.4,3.1)
+  {\textbf{\large Workers $\times N$}\\[3pt]\small Pipelines lineal, MLP y CNN};
+
+\node[source] (browser) at (0,0)
+  {\textbf{\large Navegador}};
+\node[component, minimum width=3.4cm] (dashboard) at (3.8,0)
+  {\textbf{\large Dashboard}\\[3pt]\small HTTP :8000 / SSE};
+\node[storage, minimum width=3.8cm] (state) at (8.2,0)
+  {\textbf{\large Estado persistente}\\[3pt]\small SQLite\\\texttt{/state/coordinador.db}};
+
+\node[source] (nuscenes) at (0,-3.1)
+  {\textbf{\large nuScenes mini}};
+\node[source, minimum width=4.2cm] (prepare) at (5,-3.1)
+  {\textbf{\large Preparacion}\\[3pt]\small Genera \texttt{objetos.csv} y \texttt{recortes.npy}};
+\node[storage, minimum width=5.2cm] (volumes) at (14.4,-3.1)
+  {\textbf{\large Volumenes compartidos}\\[3pt]
+    \small \texttt{/data} (solo lectura)\\
+    \small \texttt{/checkpoints} \quad \texttt{/results}};
+
+\draw[exchange] (client.east) -- (coordinator.west);
+\draw[exchange] (coordinator.east) -- (workers.west);
+
+\draw[exchange] (browser.east) -- (dashboard.west);
+\draw[exchange] (dashboard.north east)
+  to[out=70,in=235] (coordinator.south west);
+\draw[flow] (coordinator.south) -- (state.north);
+
+\draw[flow] (nuscenes.east) -- (prepare.west);
+\draw[flow] (prepare.east) -- (volumes.west);
+\draw[exchange] (workers.south) -- (volumes.north);
+
+\end{tikzpicture}
+\end{document}

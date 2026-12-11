@@ -1,0 +1,29 @@
+{
+  "nombre": "E3",
+  "prefijo": "E3",
+  "descripcion": "CNN: profundidad y aumento de datos",
+  "data_version": "v1.0-mini",
+  "seed": 42,
+  "envios": [
+    {
+      "model_type": "cnn",
+      "config": {
+        "filtros": 32,
+        "lr": 0.001,
+        "img": 64,
+        "epochs": 10,
+        "batch_size": 64
+      },
+      "grid": {
+        "capas_conv": [
+          2,
+          3
+        ],
+        "aumentar": [
+          false,
+          true
+        ]
+      }
+    }
+  ]
+}

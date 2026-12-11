@@ -1,0 +1,83 @@
+{
+  "nombre": "E4",
+  "prefijo": "E4",
+  "descripcion": "Sensibilidad a la semilla (MLP)",
+  "data_version": "v1.0-mini",
+  "envios": [
+    {
+      "model_type": "mlp",
+      "seed": 1,
+      "config": {
+        "capas": [
+          64,
+          32
+        ],
+        "lr": 0.01,
+        "epochs": 20,
+        "batch_size": 64,
+        "normalizar": true,
+        "objetivo": "puntos_lidar"
+      }
+    },
+    {
+      "model_type": "mlp",
+      "seed": 2,
+      "config": {
+        "capas": [
+          64,
+          32
+        ],
+        "lr": 0.01,
+        "epochs": 20,
+        "batch_size": 64,
+        "normalizar": true,
+        "objetivo": "puntos_lidar"
+      }
+    },
+    {
+      "model_type": "mlp",
+      "seed": 3,
+      "config": {
+        "capas": [
+          64,
+          32
+        ],
+        "lr": 0.01,
+        "epochs": 20,
+        "batch_size": 64,
+        "normalizar": true,
+        "objetivo": "puntos_lidar"
+      }
+    },
+    {
+      "model_type": "mlp",
+      "seed": 4,
+      "config": {
+        "capas": [
+          64,
+          32
+        ],
+        "lr": 0.01,
+        "epochs": 20,
+        "batch_size": 64,
+        "normalizar": true,
+        "objetivo": "puntos_lidar"
+      }
+    },
+    {
+      "model_type": "mlp",
+      "seed": 5,
+      "config": {
+        "capas": [
+          64,
+          32
+        ],
+        "lr": 0.01,
+        "epochs": 20,
+        "batch_size": 64,
+        "normalizar": true,
+        "objetivo": "puntos_lidar"
+      }
+    }
+  ]
+}

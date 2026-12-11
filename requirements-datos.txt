@@ -1,0 +1,5 @@
+# Servicio de datos (base de datos central). SQLite viene con Python. Versiones fijas.
+grpcio==1.66.1
+grpcio-tools==1.66.1
+protobuf==5.27.2
+numpy==1.26.4

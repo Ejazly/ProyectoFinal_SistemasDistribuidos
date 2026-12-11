@@ -1,0 +1,30 @@
+{
+  "nombre": "demo_lento",
+  "prefijo": "D",
+  "descripcion": "Dos CNN cortas para la demo de nodo lento (TIMEOUT_CNN_S=60)",
+  "data_version": "v1.0-mini",
+  "envios": [
+    {
+      "model_type": "cnn",
+      "seed": 1,
+      "config": {
+        "filtros": 16,
+        "lr": 0.001,
+        "img": 32,
+        "epochs": 4,
+        "batch_size": 64
+      }
+    },
+    {
+      "model_type": "cnn",
+      "seed": 2,
+      "config": {
+        "filtros": 16,
+        "lr": 0.001,
+        "img": 32,
+        "epochs": 4,
+        "batch_size": 64
+      }
+    }
+  ]
+}

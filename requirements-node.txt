@@ -1,0 +1,15 @@
+# Versiones fijas (nunca "latest"). Torch en su versión de CPU.
+--extra-index-url https://download.pytorch.org/whl/cpu
+grpcio==1.66.1
+grpcio-tools==1.66.1
+protobuf==5.27.2
+numpy==1.26.4
+pandas==2.2.2
+scipy==1.13.1
+joblib==1.4.2
+threadpoolctl==3.5.0
+scikit-learn==1.5.1
+# x86_64 (Windows/Linux, Mac Intel): rueda "+cpu". ARM (Mac con chip Apple): PyTorch publica la
+# misma versión 2.4.1 solo para CPU, pero sin el sufijo "+cpu".
+torch==2.4.1+cpu ; platform_machine == "x86_64"
+torch==2.4.1 ; platform_machine == "aarch64"
