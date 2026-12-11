@@ -1,0 +1,33 @@
+{
+  "data_version": "v1.0-mini",
+  "origen": "nuscenes v1.0-mini",
+  "fecha": "2026-12-03 21:44:30",
+  "filas": 15072,
+  "recortes": 14676,
+  "por_split": {
+    "train": 7679,
+    "val": 3856,
+    "test": 3537
+  },
+  "por_grupo": {
+    "vehiculo": 7925,
+    "peaton": 4353,
+    "otros": 2794
+  },
+  "split_escenas": {
+    "scene-0061": "train",
+    "scene-0553": "train",
+    "scene-0757": "train",
+    "scene-0796": "train",
+    "scene-1077": "train",
+    "scene-1100": "train",
+    "scene-0103": "val",
+    "scene-0916": "val",
+    "scene-0655": "test",
+    "scene-1094": "test"
+  },
+  "sha256": {
+    "objetos.csv": "ac3d7eb5b65503a2061d40b49ad93381af1d7b275b2c6b8a6c454f96d7a2d1d6",
+    "recortes.npy": "e3116f4ebd90bec8213d0b5d9914d5d4290541da44a71bf37e5c94f1717f6cfe"
+  }
+}

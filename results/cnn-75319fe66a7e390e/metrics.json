@@ -1,0 +1,33 @@
+{
+  "accuracy": 0.7153137593552101,
+  "accuracy_val": 0.799300511164918,
+  "confusion_matrix": [
+    [
+      2052,
+      90,
+      125
+    ],
+    [
+      553,
+      275,
+      194
+    ],
+    [
+      6,
+      21,
+      158
+    ]
+  ],
+  "clases": [
+    "vehiculo",
+    "peaton",
+    "otros"
+  ],
+  "exactitud_por_clase": {
+    "vehiculo": 0.9051610057344508,
+    "peaton": 0.2690802348336595,
+    "otros": 0.8540540540540541
+  },
+  "n_test": 3474,
+  "epochs": 10
+}

@@ -3,3 +3,4 @@
 *.pdf binary
 *.docx binary
 *.npy binary
+data/recortes.npy filter=lfs diff=lfs merge=lfs -text
